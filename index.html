@@ -651,12 +651,21 @@
 
         <div id="importCloudProgressBox" class="hidden p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1.5">
           <div class="flex items-center justify-between text-xs font-semibold text-sky-900">
-            <span id="importCloudProgressLabel">Uploading 3D file to Firebase Cloud Storage...</span>
+            <span id="importCloudProgressLabel">Uploading 3D file to Cloud...</span>
             <span id="importCloudProgressPct">0%</span>
           </div>
           <div class="w-full h-2 bg-sky-100 rounded-full overflow-hidden">
             <div id="importCloudProgressBar" class="h-full bg-sky-600 transition-all duration-200" style="width:0%"></div>
           </div>
+        </div>
+
+        <div id="importCloudErrorBox" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-1">
+          <div class="font-bold flex items-center justify-between">
+            <span>Cloud Upload / Database Error</span>
+            <button type="button" onclick="openCloudModal()" class="text-[11px] underline font-semibold text-rose-700 hover:text-rose-900">Open Cloud Settings</button>
+          </div>
+          <p id="importCloudErrorMsg" class="font-mono text-[11px] break-words"></p>
+          <p id="importCloudErrorHint" class="text-[11px] text-rose-800"></p>
         </div>
 
         <div class="pt-2 flex items-center justify-end gap-2">
@@ -737,14 +746,20 @@
               </div>
               <p class="text-[11px] font-mono">Signed in: <span id="cloudSignedInEmail"></span></p>
               <p class="text-[11px] font-mono">Project: <span id="cloudSignedInProject"></span></p>
+              <p class="text-[11px] font-mono">3D Storage: <span id="cloudSignedInBackend">Firestore Chunks (Free Plan)</span></p>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div id="cloudTestStatus" class="hidden p-2.5 rounded-xl text-[11px] border"></div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button type="button" onclick="testFirebaseCloudConnection()" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-semibold transition">
+                Test Connection
+              </button>
               <button type="button" onclick="seedLocalModelsToCloud()" class="py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-semibold transition">
-                Sync Local Library to Cloud
+                Sync Local to Cloud
               </button>
               <button type="button" onclick="handleDepartmentSignOut()" class="py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
-                Sign Out (Lock Cloud)
+                Sign Out
               </button>
             </div>
           </div>
@@ -771,8 +786,8 @@
               <input id="fbAuthDomain" required type="text" placeholder="ych-ot-3d-studio.firebaseapp.com" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg font-mono text-xs" />
             </div>
             <div>
-              <label class="block font-semibold text-slate-700 mb-1">storageBucket *</label>
-              <input id="fbStorageBucket" required type="text" placeholder="ych-ot-3d-studio.firebasestorage.app" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg font-mono text-xs" />
+              <label class="block font-semibold text-slate-700 mb-1">storageBucket <span class="text-slate-400 font-normal">(optional on Free Plan)</span></label>
+              <input id="fbStorageBucket" type="text" placeholder="ych-ot-3d-studio.firebasestorage.app" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg font-mono text-xs" />
             </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">appId *</label>
@@ -781,6 +796,30 @@
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Shared Department Email *</label>
               <input id="fbDeptEmail" required type="email" value="ot-staff@ych-ot-3d.local" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg font-mono text-xs" />
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div>
+              <label for="fbStorageBackend" class="block font-semibold text-slate-700 mb-1">3D File Storage Backend</label>
+              <select id="fbStorageBackend" onchange="toggleStorageBackendFields()" class="w-full px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800">
+                <option value="firestore_chunks">Firestore Compressed Chunks — 100% Free Spark Plan (Recommended)</option>
+                <option value="google_drive">Google Drive Folder Bridge — 15 GB Free (via Apps Script)</option>
+                <option value="firebase_storage">Firebase Cloud Storage Bucket — Requires Blaze Plan</option>
+              </select>
+              <p id="fbStorageBackendHint" class="text-[11px] text-slate-500 mt-1">Compresses 3D files with gzip and stores them in free Cloud Firestore (1 GiB free quota, no billing card needed).</p>
+            </div>
+
+            <div id="gdriveConfigBox" class="hidden space-y-2 pt-1 border-t border-slate-200">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Google Drive Apps Script Web App URL *</label>
+                <input id="fbGdriveUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg font-mono text-xs" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Google Drive Bridge Secret Key *</label>
+                <input id="fbGdriveKey" type="password" placeholder="Matches DEPARTMENT_SECRET_KEY in google_drive_bridge.gs" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg font-mono text-xs" />
+              </div>
+              <p class="text-[10px] text-slate-500">Deploy <code class="font-mono">google_drive_bridge.gs</code> in your department folder via <code class="font-mono">script.google.com</code> for 15 GB free Google Drive storage.</p>
             </div>
           </div>
 
@@ -834,6 +873,9 @@
       storageBucket: '',
       appId: '',
       departmentEmail: 'ot-staff@ych-ot-3d.local',
+      storageBackend: 'firestore_chunks', // 'firestore_chunks' (Free Spark) | 'google_drive' (15 GB Free) | 'firebase_storage' (Blaze)
+      gdriveBridgeUrl: '',
+      gdriveBridgeKey: '',
     };
 
     const APP_CONFIG = {
@@ -2928,6 +2970,12 @@
       document.getElementById('impColor').value = '#0d9488';
       document.getElementById('importFileLabel').textContent = 'Tap to select .STL, .OBJ, .STEP, .3MF, or .GLB';
       document.getElementById('importDimsReadout').textContent = 'Real bounding box & volume calculated automatically';
+      const errBox = document.getElementById('importCloudErrorBox');
+      if (errBox) errBox.classList.add('hidden');
+      const progBox = document.getElementById('importCloudProgressBox');
+      if (progBox) progBox.classList.add('hidden');
+      const submitBtn = document.getElementById('importSubmitBtn');
+      if (submitBtn) submitBtn.disabled = false;
       document.getElementById('importModal').classList.remove('hidden');
     }
 
@@ -2976,30 +3024,48 @@
       const progBar = document.getElementById('importCloudProgressBar');
       const progPct = document.getElementById('importCloudProgressPct');
       const progLbl = document.getElementById('importCloudProgressLabel');
+      const errBox = document.getElementById('importCloudErrorBox');
+      const errMsg = document.getElementById('importCloudErrorMsg');
+      const errHint = document.getElementById('importCloudErrorHint');
+      if (errBox) errBox.classList.add('hidden');
 
       let storagePath = '', fileName = file ? file.name : '', fileSizeBytes = file ? file.size : 0;
+      let backendLabel = FirebaseCloud.getStorageBackendLabel();
 
       if (FirebaseCloud.isSignedIn() && file) {
         if (file.size > 50 * 1024 * 1024) {
-          showToast('File exceeds 50 MB Cloud Storage security rule limit.', 'error');
+          if (errBox) {
+            errMsg.textContent = 'File exceeds 50 MB maximum upload limit.';
+            errHint.textContent = 'Reduce mesh polygon count or split the model before uploading.';
+            errBox.classList.remove('hidden');
+          }
+          showToast('File exceeds 50 MB limit.', 'error');
           return;
         }
         submitBtn.disabled = true;
         progBox.classList.remove('hidden');
         progBar.style.width = '5%'; progPct.textContent = '5%';
-        progLbl.textContent = `Uploading ${file.name} to Firebase Cloud Storage...`;
+        progLbl.textContent = `Uploading ${file.name} via ${backendLabel}...`;
         try {
-          const uploaded = await FirebaseCloud.upload3DFileToStorage(modelId, file, (pct) => {
+          const uploaded = await FirebaseCloud.upload3DFileToStorage(modelId, file, (pct, statusText) => {
             progBar.style.width = `${pct}%`;
             progPct.textContent = `${pct}%`;
+            if (statusText) progLbl.textContent = statusText;
           });
           storagePath = uploaded.storagePath;
           fileName = uploaded.fileName;
           fileSizeBytes = uploaded.sizeBytes;
+          if (uploaded.backendLabel) backendLabel = uploaded.backendLabel;
         } catch (err) {
           submitBtn.disabled = false;
           progBox.classList.add('hidden');
-          showToast(`Cloud Storage upload failed: ${err.message}`, 'error');
+          const hint = describeCloudErrorHint(err);
+          if (errBox) {
+            errMsg.textContent = `3D File Upload Error (${err.code || 'upload'}): ${err.message}`;
+            errHint.textContent = hint;
+            errBox.classList.remove('hidden');
+          }
+          showToast(`Cloud upload failed: ${err.message}`, 'error');
           return;
         }
       }
@@ -3043,10 +3109,23 @@
 
       if (FirebaseCloud.isSignedIn()) {
         try {
-          progLbl.textContent = 'Syncing metadata to Cloud Firestore...';
+          progBox.classList.remove('hidden');
+          progBar.style.width = '95%'; progPct.textContent = '95%';
+          progLbl.textContent = 'Saving metadata to Cloud Firestore...';
           await FirebaseCloud.syncModelMetadata(newModel, true);
         } catch (err) {
-          showToast(`Saved locally, but Firestore sync failed: ${err.message}`, 'warning');
+          submitBtn.disabled = false;
+          progBox.classList.add('hidden');
+          renderCategoryTabs();
+          renderCatalogue();
+          const hint = describeCloudErrorHint(err);
+          if (errBox) {
+            errMsg.textContent = `Saved locally, but Firestore write failed (${err.code || 'firestore'}): ${err.message}`;
+            errHint.textContent = hint;
+            errBox.classList.remove('hidden');
+          }
+          showToast(`Saved locally, but Firestore sync failed: ${err.message}`, 'error');
+          return;
         }
       }
 
@@ -3055,7 +3134,7 @@
       closeModal('importModal');
       renderCategoryTabs();
       renderCatalogue();
-      showToast(FirebaseCloud.isSignedIn() ? `Uploaded "${title}" to Firebase Cloud & Catalogue!` : `Added "${title}" to local 3D Catalogue.`, 'success');
+      showToast(FirebaseCloud.isSignedIn() ? `Uploaded "${title}" via ${backendLabel}!` : `Added "${title}" to local 3D Catalogue.`, 'success');
     }
 
     function exportCatalogueBackupJSON() {
@@ -3424,9 +3503,76 @@
     }
 
     /* =======================================================================
-     * 10. FIREBASE CLOUD AUTH, FIRESTORE REAL-TIME SYNC & CLOUD STORAGE
+     * 10. FIREBASE CLOUD AUTH, FIRESTORE SYNC & FREE 3D FILE STORAGE BACKENDS
+     *     Supports:
+     *       1) Firestore Compressed Chunks (100% Free Spark Plan, gzip + base64)
+     *       2) Google Drive Apps Script Bridge (15 GB Free)
+     *       3) Firebase Cloud Storage Bucket (Blaze Plan)
      * ======================================================================= */
     const FB_STORAGE_KEY = 'ych_ot_firebase_config_v1';
+    const FIRESTORE_CHUNK_CHARS = 600000; // ~600 KB per doc (safely under 800 KB rule & 1 MiB Firestore cap)
+    const FIRESTORE_MAX_CHUNKS = 30;
+
+    function uint8ToBase64(u8) {
+      const parts = [];
+      const step = 0x8000;
+      for (let i = 0; i < u8.length; i += step) {
+        parts.push(String.fromCharCode.apply(null, u8.subarray(i, i + step)));
+      }
+      return btoa(parts.join(''));
+    }
+
+    function base64ToUint8(b64) {
+      const bin = atob(b64);
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return u8;
+    }
+
+    async function compressBufferGzip(arrayBuffer) {
+      if (typeof CompressionStream === 'undefined') {
+        return { bytes: new Uint8Array(arrayBuffer), encoding: 'raw-base64' };
+      }
+      try {
+        const cs = new CompressionStream('gzip');
+        const writer = cs.writable.getWriter();
+        writer.write(new Uint8Array(arrayBuffer));
+        writer.close();
+        const outBuf = await new Response(cs.readable).arrayBuffer();
+        return { bytes: new Uint8Array(outBuf), encoding: 'gzip-base64' };
+      } catch (e) {
+        return { bytes: new Uint8Array(arrayBuffer), encoding: 'raw-base64' };
+      }
+    }
+
+    async function decompressBufferGzip(uint8Bytes) {
+      if (typeof DecompressionStream === 'undefined') {
+        throw new Error('Browser does not support DecompressionStream("gzip") to unpack compressed 3D files.');
+      }
+      const ds = new DecompressionStream('gzip');
+      const writer = ds.writable.getWriter();
+      writer.write(uint8Bytes);
+      writer.close();
+      return await new Response(ds.readable).arrayBuffer();
+    }
+
+    function describeCloudErrorHint(err) {
+      const code = String(err?.code || '').toLowerCase();
+      const msg = String(err?.message || '').toLowerCase();
+      if (code.includes('permission-denied') || msg.includes('missing or insufficient permissions')) {
+        return 'Fix: Open Firebase Console -> Firestore Database -> Rules, paste the updated firestore.rules from your folder, and click Publish.';
+      }
+      if (code.includes('storage/') || msg.includes('firebasestorage') || msg.includes('cors')) {
+        return 'Fix: Firebase Cloud Storage requires the Blaze plan. Open Cloud Settings -> Firebase Project Setup and choose "Firestore Compressed Chunks (100% Free Spark Plan)" or "Google Drive Folder Bridge (15 GB Free)".';
+      }
+      if (msg.includes('google drive') || msg.includes('script.google.com') || msg.includes('failed to fetch')) {
+        return 'Fix: Verify your Google Drive Apps Script Web App URL (ends with /exec), Secret Key, and that deployment access is set to "Anyone".';
+      }
+      if (code.includes('failed-precondition') || msg.includes('database') && msg.includes('not found')) {
+        return 'Fix: Open Firebase Console -> Firestore Database and click "Create database" first.';
+      }
+      return 'Check Cloud Settings -> Test Connection to verify Firestore rules and storage backend.';
+    }
 
     async function parseAny3DFileFromBuffer(buffer, fileName) {
       const ext = String(fileName || '').split('.').pop().toLowerCase();
@@ -3444,8 +3590,13 @@
     }
 
     function sanitize3DStorageFileName(rawName, fallbackExt = 'stl') {
-      let clean = String(rawName || `model.${fallbackExt}`).replace(/[^a-zA-Z0-9._\- ()]/g, '_').trim();
-      if (!/\.(stl|obj|step|stp|3mf|glb|iges|igs)$/i.test(clean)) clean = `${clean}.${fallbackExt}`;
+      let clean = String(rawName || `model.${fallbackExt}`)
+        .replace(/[^a-zA-Z0-9._\- ()]/g, '_')
+        .replace(/\.{2,}/g, '.')
+        .replace(/^\.+/, '')
+        .trim();
+      if (!/\.(stl|obj|step|stp|3mf|glb|iges|igs)$/i.test(clean)) clean = `${clean || 'model'}.${fallbackExt}`;
+      if (clean.length < 5) clean = `model_${clean}`;
       return clean.slice(0, 155);
     }
 
@@ -3460,9 +3611,20 @@
       unsubscribeSnapshot: null,
       inFlightDownloads: new Set(),
 
+      getStorageBackend() {
+        return (this.config && this.config.storageBackend) || 'firestore_chunks';
+      },
+
+      getStorageBackendLabel() {
+        const b = this.getStorageBackend();
+        if (b === 'google_drive') return 'Google Drive (15 GB Free)';
+        if (b === 'firebase_storage') return 'Firebase Storage (Blaze)';
+        return 'Firestore Chunks (Free Plan)';
+      },
+
       loadSavedConfig() {
         if (EMBEDDED_FIREBASE_CONFIG.apiKey && EMBEDDED_FIREBASE_CONFIG.projectId) {
-          this.config = { ...EMBEDDED_FIREBASE_CONFIG };
+          this.config = { storageBackend: 'firestore_chunks', ...EMBEDDED_FIREBASE_CONFIG };
           return this.config;
         }
         try {
@@ -3470,7 +3632,13 @@
           if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed && parsed.apiKey && parsed.projectId) {
-              this.config = { departmentEmail: 'ot-staff@ych-ot-3d.local', ...parsed };
+              this.config = {
+                departmentEmail: 'ot-staff@ych-ot-3d.local',
+                storageBackend: 'firestore_chunks',
+                gdriveBridgeUrl: '',
+                gdriveBridgeKey: '',
+                ...parsed,
+              };
               return this.config;
             }
           }
@@ -3480,7 +3648,7 @@
       },
 
       isConfigured() { return Boolean(this.config && this.config.apiKey && this.config.projectId); },
-      isSignedIn() { return Boolean(this.user && this.db && this.storage); },
+      isSignedIn() { return Boolean(this.user && this.db); },
 
       async loadSdk() {
         if (this.sdk) return this.sdk;
@@ -3489,29 +3657,42 @@
           import(`https://www.gstatic.com/firebasejs/${ver}/firebase-app.js`),
           import(`https://www.gstatic.com/firebasejs/${ver}/firebase-auth.js`),
           import(`https://www.gstatic.com/firebasejs/${ver}/firebase-firestore.js`),
-          import(`https://www.gstatic.com/firebasejs/${ver}/firebase-storage.js`),
+          import(`https://www.gstatic.com/firebasejs/${ver}/firebase-storage.js`).catch(() => ({})),
         ]);
         this.sdk = { ...appMod, ...authMod, ...fsMod, ...stMod };
         return this.sdk;
       },
 
       async initApp(cfg) {
-        this.config = { departmentEmail: 'ot-staff@ych-ot-3d.local', ...cfg };
+        const cleanBucket = String(cfg.storageBucket || '').trim().replace(/^gs:\/\//i, '');
+        this.config = {
+          departmentEmail: 'ot-staff@ych-ot-3d.local',
+          storageBackend: 'firestore_chunks',
+          gdriveBridgeUrl: '',
+          gdriveBridgeKey: '',
+          ...cfg,
+          storageBucket: cleanBucket,
+        };
         const sdk = await this.loadSdk();
         if (this.unsubscribeSnapshot) { this.unsubscribeSnapshot(); this.unsubscribeSnapshot = null; }
         const existing = sdk.getApps().find((a) => a.name === 'ych-ot-beta');
         if (existing) await sdk.deleteApp(existing);
 
-        this.app = sdk.initializeApp({
+        const appOpts = {
           apiKey: this.config.apiKey,
           authDomain: this.config.authDomain,
           projectId: this.config.projectId,
-          storageBucket: this.config.storageBucket,
           appId: this.config.appId,
-        }, 'ych-ot-beta');
+        };
+        if (cleanBucket) appOpts.storageBucket = cleanBucket;
+
+        this.app = sdk.initializeApp(appOpts, 'ych-ot-beta');
         this.auth = sdk.getAuth(this.app);
         this.db = sdk.getFirestore(this.app);
-        this.storage = sdk.getStorage(this.app);
+        this.storage = null;
+        if (cleanBucket && typeof sdk.getStorage === 'function') {
+          try { this.storage = sdk.getStorage(this.app); } catch (e) { this.storage = null; }
+        }
 
         sdk.onAuthStateChanged(this.auth, (user) => {
           this.user = user || null;
@@ -3550,17 +3731,57 @@
         const allowedCats = ['assistive-aids', 'department-tools', 'splinting-parts', 'others'];
         const allowedStats = ['draft', 'clinical_review', 'approved'];
         const allowedMats = ['PLA', 'PETG', 'TPU', 'Resin_Biocompatible'];
+        const allowedFmts = ['STL', '3MF', 'STEP', 'STP', 'OBJ', 'GLB', 'GLTF', 'IGES', 'IGS', 'PLY'];
         const normHex = (h, fb) => (/^#[0-9a-fA-F]{6}$/.test(String(h || '')) ? String(h) : fb);
-        const fmts = Array.isArray(m.available_formats) && m.available_formats.length ? m.available_formats.slice(0, 10).map((f) => String(f).slice(0, 16)) : ['STL'];
+        const normDate = (d) => (/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})?)?$/.test(String(d || '')) ? String(d).slice(0, 40) : today);
+
+        const rawFmts = Array.isArray(m.available_formats) ? m.available_formats : [];
+        const fmts = [...new Set(rawFmts.map((f) => String(f || '').toUpperCase().trim()).filter((f) => allowedFmts.includes(f)))].slice(0, 10);
+        if (fmts.length === 0) fmts.push('STL');
+
+        const safeId = String(m.id || `ot-${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+        const safeShape = String(m.shapeType || 'ergonomic_grip').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) || 'ergonomic_grip';
+        const rawFmt = String(m.file_format || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 16);
+        const safeFileFormat = rawFmt.length >= 2 ? rawFmt : '';
+
+        // Strictly allowlist and bound cad_parameters to match firestore.rules
+        const srcCad = m.cad_parameters && typeof m.cad_parameters === 'object' ? m.cad_parameters : { wall_thickness_mm: 2.4, feature_mm: 12.0 };
+        const cadNumLimits = {
+          wall_thickness_mm: [0, 500], wall: [0, 500],
+          feature_mm: [0, 1000], feature: [0, 1000],
+          secondary_mm: [0, 1000], secondary: [0, 1000],
+          base_mm: [0, 500], baseThick: [0, 500],
+          part_ratio: [0, 100], partRatio: [0, 100],
+          fillet_mm: [0, 200], fillet: [0, 200],
+        };
+        const safeCad = {};
+        for (const [k, [minV, maxV]] of Object.entries(cadNumLimits)) {
+          if (srcCad[k] !== undefined && srcCad[k] !== null && Number.isFinite(Number(srcCad[k]))) {
+            safeCad[k] = Math.max(minV, Math.min(maxV, Number(srcCad[k])));
+          }
+        }
+        for (const sk of ['fillet_profile', 'fillet_target']) {
+          if (typeof srcCad[sk] === 'string' && srcCad[sk].trim().length > 0) {
+            safeCad[sk] = srcCad[sk].trim().slice(0, 40);
+          }
+        }
+
+        const rawStoragePath = String(m.storage_path || '').slice(0, 300);
+        const storagePathOk = rawStoragePath === ''
+          || (!rawStoragePath.includes('..') && (
+            (rawStoragePath.startsWith(`models/${safeId}/`) && rawStoragePath.split('/').length === 3)
+            || (rawStoragePath.startsWith(`firestore/${safeId}/`) && rawStoragePath.split('/').length === 3)
+            || /^gdrive\/[a-zA-Z0-9_-]{10,120}$/.test(rawStoragePath)
+          ));
         const cn = m.clinical_note || {};
 
         return {
-          id: String(m.id).slice(0, 80),
+          id: safeId,
           category_slug: allowedCats.includes(m.category_slug) ? m.category_slug : 'others',
-          title: String(m.title || 'Untitled 3D Model').slice(0, 160),
+          title: (String(m.title || '').trim() || 'Untitled 3D Model').slice(0, 160),
           status: allowedStats.includes(m.status) ? m.status : 'draft',
           version_number: Math.max(1, Math.min(999, Math.round(Number(m.version_number) || 1))),
-          version_label: String(m.version_label || 'v1.0').slice(0, 40),
+          version_label: (String(m.version_label || '').trim() || 'v1.0').slice(0, 40),
           dim_x_mm: Math.max(0.1, Math.min(1000, Number(m.dim_x_mm) || 50)),
           dim_y_mm: Math.max(0.1, Math.min(1000, Number(m.dim_y_mm) || 30)),
           dim_z_mm: Math.max(0.1, Math.min(1000, Number(m.dim_z_mm) || 20)),
@@ -3573,38 +3794,162 @@
           estimated_print_time_min: Math.max(1, Math.min(10000, Math.round(Number(m.estimated_print_time_min) || 30))),
           download_count: Math.max(0, Math.min(1000000, Math.round(Number(m.download_count) || 0))),
           available_formats: fmts,
-          shapeType: String(m.shapeType || 'ergonomic_grip').slice(0, 40),
-          cad_parameters: m.cad_parameters && typeof m.cad_parameters === 'object' ? m.cad_parameters : { wall_thickness_mm: 2.4, feature_mm: 12.0 },
+          shapeType: safeShape,
+          cad_parameters: safeCad,
           clinical_note: {
-            intended_use_case: String(cn.intended_use_case || 'Occupational therapy 3D printed aid.').slice(0, 1000),
-            anatomical_region: String(cn.anatomical_region || '').slice(0, 200),
+            intended_use_case: (String(cn.intended_use_case || '').trim() || 'Occupational therapy 3D printed aid.').slice(0, 1000),
+            anatomical_region: String(cn.anatomical_region || '').slice(0, 500),
             contraindications: String(cn.contraindications || '').slice(0, 500),
             sanitization_protocol: String(cn.sanitization_protocol || 'Wipe with 70% IPA.').slice(0, 500),
             skin_contact_safe: Boolean(cn.skin_contact_safe),
           },
-          storage_path: String(m.storage_path || '').slice(0, 300),
+          storage_path: storagePathOk ? rawStoragePath : '',
           file_name: String(m.file_name || '').slice(0, 160),
-          file_format: String(m.file_format || '').slice(0, 16),
+          file_format: safeFileFormat,
           file_size_bytes: Math.max(0, Math.min(52428800, Math.round(Number(m.file_size_bytes) || 0))),
           uploaded_by_uid: isCreate ? uid : String(m.uploaded_by_uid || uid),
           uploaded_by_email: isCreate ? email : String(m.uploaded_by_email || email).slice(0, 160),
-          created_at: String(m.created_at || today).slice(0, 40),
-          updated_at: String(m.updated_at || today).slice(0, 40),
+          created_at: normDate(m.created_at),
+          updated_at: normDate(m.updated_at),
         };
       },
 
       async syncModelMetadata(model, isCreate = false) {
         if (!this.isSignedIn()) return;
         const payload = this.buildFirestorePayload(model, isCreate);
-        // Preserve immutable fields back on local model record
         model.uploaded_by_uid = payload.uploaded_by_uid;
         model.uploaded_by_email = payload.uploaded_by_email;
         model.created_at = payload.created_at;
         await this.sdk.setDoc(this.sdk.doc(this.db, 'catalogue_models', payload.id), payload);
       },
 
-      async upload3DFileToStorage(modelId, file, onProgress) {
-        if (!this.isSignedIn()) throw new Error('Sign in required for Cloud Storage upload.');
+      /* --- Backend 1 (Default): 100% Free Spark Plan Firestore Compressed Chunks --- */
+      async upload3DFileToFirestoreChunks(modelId, file, onProgress) {
+        const safeFileName = sanitize3DStorageFileName(file.name);
+        if (onProgress) onProgress(12, `Compressing ${safeFileName} (gzip)...`);
+        const rawBuf = await file.arrayBuffer();
+        const { bytes, encoding } = await compressBufferGzip(rawBuf);
+        const b64 = uint8ToBase64(bytes);
+        const total = Math.max(1, Math.ceil(b64.length / FIRESTORE_CHUNK_CHARS));
+
+        if (total > FIRESTORE_MAX_CHUNKS) {
+          throw new Error(`Compressed 3D file (${(bytes.length / 1024 / 1024).toFixed(1)} MB) exceeds Free Firestore chunk limit (~13.5 MB compressed). Switch backend to Google Drive Bridge (15 GB Free) in Cloud Settings.`);
+        }
+
+        const today = new Date().toISOString().slice(0, 10);
+        for (let i = 0; i < total; i++) {
+          const chunkStr = b64.slice(i * FIRESTORE_CHUNK_CHARS, (i + 1) * FIRESTORE_CHUNK_CHARS);
+          const pct = Math.min(90, Math.round(15 + ((i + 1) / total) * 75));
+          if (onProgress) onProgress(pct, `Saving chunk ${i + 1}/${total} to Free Cloud Firestore...`);
+          await this.sdk.setDoc(
+            this.sdk.doc(this.db, 'catalogue_models', modelId, 'file_chunks', String(i)),
+            {
+              index: i,
+              total,
+              encoding,
+              data: chunkStr,
+              file_name: safeFileName,
+              uploaded_by_uid: this.user.uid,
+              created_at: today,
+            }
+          );
+        }
+        return {
+          storagePath: `firestore/${modelId}/${safeFileName}`,
+          fileName: safeFileName,
+          sizeBytes: file.size,
+          backendLabel: 'Firestore Chunks (Free Plan)',
+        };
+      },
+
+      async downloadFirestoreChunksBytes(storagePath) {
+        const parts = String(storagePath || '').split('/');
+        const modelId = parts[1];
+        if (!modelId) throw new Error('Invalid Firestore chunk storage path.');
+        const colRef = this.sdk.collection(this.db, 'catalogue_models', modelId, 'file_chunks');
+        const snap = await this.sdk.getDocs(colRef);
+        if (snap.empty) throw new Error('No 3D file chunks found in Cloud Firestore for this model.');
+        const chunks = [];
+        snap.forEach((docSnap) => chunks.push(docSnap.data()));
+        chunks.sort((a, b) => Number(a.index) - Number(b.index));
+        const expectedTotal = Number(chunks[0].total) || chunks.length;
+        if (chunks.length < expectedTotal) {
+          throw new Error(`Incomplete 3D file in Firestore (${chunks.length}/${expectedTotal} chunks).`);
+        }
+        const encoding = chunks[0].encoding || 'raw-base64';
+        const fullB64 = chunks.map((c) => c.data).join('');
+        const u8 = base64ToUint8(fullB64);
+        if (encoding === 'gzip-base64') return await decompressBufferGzip(u8);
+        return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+      },
+
+      async deleteFirestoreChunks(modelId) {
+        try {
+          const colRef = this.sdk.collection(this.db, 'catalogue_models', modelId, 'file_chunks');
+          const snap = await this.sdk.getDocs(colRef);
+          for (const docSnap of snap.docs) {
+            await this.sdk.deleteDoc(docSnap.ref);
+          }
+        } catch (e) { /* Ignore if none exist */ }
+      },
+
+      /* --- Backend 2: Free 15 GB Google Drive Bridge (Apps Script) --- */
+      async callGoogleDriveBridge(payload) {
+        const url = String(this.config?.gdriveBridgeUrl || '').trim();
+        const key = String(this.config?.gdriveBridgeKey || '').trim();
+        if (!url || !key) {
+          throw new Error('Google Drive Bridge URL and Secret Key must be set in Cloud Settings -> Firebase Project Setup.');
+        }
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ key, ...payload }),
+        });
+        const text = await resp.text();
+        let data;
+        try { data = JSON.parse(text); }
+        catch (e) { throw new Error(`Google Drive bridge returned non-JSON (HTTP ${resp.status}). Check Apps Script Web App deployment ("Who has access: Anyone").`); }
+        if (!data || !data.ok) throw new Error(data?.error || `Google Drive bridge error (HTTP ${resp.status}).`);
+        return data;
+      },
+
+      async upload3DFileToGoogleDrive(modelId, file, onProgress) {
+        if (file.size > 25 * 1024 * 1024) {
+          throw new Error('File exceeds 25 MB Google Drive Apps Script bridge limit.');
+        }
+        const safeFileName = sanitize3DStorageFileName(file.name);
+        if (onProgress) onProgress(20, `Encoding ${safeFileName} for Google Drive...`);
+        const rawBuf = await file.arrayBuffer();
+        const b64 = uint8ToBase64(new Uint8Array(rawBuf));
+        if (onProgress) onProgress(55, `Uploading ${safeFileName} to Google Drive (15 GB Free)...`);
+        const res = await this.callGoogleDriveBridge({
+          action: 'upload',
+          modelId,
+          fileName: safeFileName,
+          mimeType: file.type || 'application/octet-stream',
+          base64: b64,
+        });
+        if (onProgress) onProgress(90, 'Google Drive upload complete!');
+        return {
+          storagePath: `gdrive/${res.fileId}`,
+          fileName: safeFileName,
+          sizeBytes: file.size,
+          backendLabel: 'Google Drive (15 GB Free)',
+        };
+      },
+
+      async downloadGoogleDriveBytes(storagePath) {
+        const fileId = String(storagePath || '').slice('gdrive/'.length);
+        const res = await this.callGoogleDriveBridge({ action: 'download', fileId });
+        const u8 = base64ToUint8(res.base64);
+        return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+      },
+
+      /* --- Backend 3: Firebase Cloud Storage Bucket (Blaze Plan) --- */
+      async upload3DFileToFirebaseBucket(modelId, file, onProgress) {
+        if (!this.storage || typeof this.sdk?.uploadBytesResumable !== 'function') {
+          throw new Error('Firebase Cloud Storage bucket is not configured (requires Blaze plan). Switch to Free Firestore Chunks or Google Drive in Cloud Settings.');
+        }
         const safeFileName = sanitize3DStorageFileName(file.name);
         const storagePath = `models/${modelId}/${safeFileName}`;
         const storageRef = this.sdk.ref(this.storage, storagePath);
@@ -3625,12 +3970,27 @@
             resolve
           );
         });
-        return { storagePath, fileName: safeFileName, sizeBytes: file.size };
+        return { storagePath, fileName: safeFileName, sizeBytes: file.size, backendLabel: 'Firebase Storage (Blaze)' };
+      },
+
+      /* --- Unified Upload / Download / Delete Router --- */
+      async upload3DFileToStorage(modelId, file, onProgress) {
+        if (!this.isSignedIn()) throw new Error('Sign in required for Cloud upload.');
+        const backend = this.getStorageBackend();
+        if (backend === 'google_drive') return await this.upload3DFileToGoogleDrive(modelId, file, onProgress);
+        if (backend === 'firebase_storage') return await this.upload3DFileToFirebaseBucket(modelId, file, onProgress);
+        return await this.upload3DFileToFirestoreChunks(modelId, file, onProgress);
       },
 
       async downloadStorageBytes(storagePath) {
-        if (!this.isSignedIn()) throw new Error('Sign in required to download from Cloud Storage.');
-        const storageRef = this.sdk.ref(this.storage, storagePath);
+        if (!this.isSignedIn()) throw new Error('Sign in required to download from Cloud.');
+        const sp = String(storagePath || '');
+        if (sp.startsWith('firestore/')) return await this.downloadFirestoreChunksBytes(sp);
+        if (sp.startsWith('gdrive/')) return await this.downloadGoogleDriveBytes(sp);
+        if (!this.storage || typeof this.sdk?.getBytes !== 'function') {
+          throw new Error('Firebase Storage is not initialized for legacy models/ path.');
+        }
+        const storageRef = this.sdk.ref(this.storage, sp);
         return await this.sdk.getBytes(storageRef);
       },
 
@@ -3655,11 +4015,17 @@
 
       async deleteModelFromCloud(modelId, storagePath) {
         if (!this.isSignedIn()) return;
-        await this.sdk.deleteDoc(this.sdk.doc(this.db, 'catalogue_models', modelId));
-        if (storagePath) {
-          try { await this.sdk.deleteObject(this.sdk.ref(this.storage, storagePath)); }
+        const sp = String(storagePath || '');
+        if (sp.startsWith('firestore/')) {
+          await this.deleteFirestoreChunks(modelId);
+        } else if (sp.startsWith('gdrive/')) {
+          try { await this.callGoogleDriveBridge({ action: 'delete', fileId: sp.slice('gdrive/'.length) }); }
+          catch (e) { /* Ignore if already trashed */ }
+        } else if (sp && this.storage && typeof this.sdk?.deleteObject === 'function') {
+          try { await this.sdk.deleteObject(this.sdk.ref(this.storage, sp)); }
           catch (e) { /* Ignore if already deleted */ }
         }
+        await this.sdk.deleteDoc(this.sdk.doc(this.db, 'catalogue_models', modelId));
       },
 
       subscribeCatalogue() {
@@ -3670,7 +4036,7 @@
           colRef,
           async (snapshot) => {
             if (snapshot.empty) {
-              showToast('Connected to empty Cloud Firestore. Click "Sync Local Library to Cloud" to upload starter models.', 'info');
+              showToast('Connected to empty Cloud Firestore. Click "Sync Local to Cloud" to upload starter models.', 'info');
               return;
             }
             const existingById = new Map(catalogueModels.map((m) => [m.id, m]));
@@ -3704,6 +4070,29 @@
     };
 
     /* --- Cloud Modal UI Handlers --- */
+    function toggleStorageBackendFields() {
+      const sel = document.getElementById('fbStorageBackend');
+      const box = document.getElementById('gdriveConfigBox');
+      const hint = document.getElementById('fbStorageBackendHint');
+      const urlInp = document.getElementById('fbGdriveUrl');
+      const keyInp = document.getElementById('fbGdriveKey');
+      if (!sel || !box) return;
+      const val = sel.value;
+      const isDrive = val === 'google_drive';
+      box.classList.toggle('hidden', !isDrive);
+      if (urlInp) urlInp.required = isDrive;
+      if (keyInp) keyInp.required = isDrive;
+      if (hint) {
+        if (val === 'google_drive') {
+          hint.textContent = 'Stores 3D files directly in your department Google Drive folder (15 GB free) while Firestore syncs catalogue metadata.';
+        } else if (val === 'firebase_storage') {
+          hint.textContent = 'Uses Firebase Cloud Storage bucket (up to 50 MB/file). Requires Blaze billing plan and deployed storage.rules + cors.json.';
+        } else {
+          hint.textContent = 'Compresses 3D files with gzip and stores them in free Cloud Firestore (1 GiB free Spark plan quota, no billing card needed).';
+        }
+      }
+    }
+
     function updateCloudAuthUI() {
       const dot = document.getElementById('cloudStatusDot');
       const dLbl = document.getElementById('cloudStatusLabelDesktop');
@@ -3722,13 +4111,15 @@
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
         dLbl.textContent = `Cloud Synced (${FirebaseCloud.config.projectId})`;
         mLbl.textContent = 'Synced';
-        storageBadge.textContent = 'Firebase Cloud Synced (Live)';
+        storageBadge.textContent = `Cloud Synced • ${FirebaseCloud.getStorageBackendLabel()}`;
         storageBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-50 text-sky-800 border border-sky-200';
         notCfg.classList.add('hidden');
         signInForm.classList.add('hidden');
         signedInPanel.classList.remove('hidden');
         document.getElementById('cloudSignedInEmail').textContent = FirebaseCloud.user.email || FirebaseCloud.user.uid;
         document.getElementById('cloudSignedInProject').textContent = FirebaseCloud.config.projectId;
+        const bEl = document.getElementById('cloudSignedInBackend');
+        if (bEl) bEl.textContent = FirebaseCloud.getStorageBackendLabel();
       } else if (FirebaseCloud.isConfigured()) {
         dot.className = 'w-2 h-2 rounded-full bg-amber-500';
         dLbl.textContent = 'Cloud Locked • Sign In';
@@ -3758,7 +4149,16 @@
       document.getElementById('fbStorageBucket').value = cfg.storageBucket || '';
       document.getElementById('fbAppId').value = cfg.appId || '';
       document.getElementById('fbDeptEmail').value = cfg.departmentEmail || 'ot-staff@ych-ot-3d.local';
+      const backendSel = document.getElementById('fbStorageBackend');
+      if (backendSel) backendSel.value = cfg.storageBackend || 'firestore_chunks';
+      const gdUrl = document.getElementById('fbGdriveUrl');
+      if (gdUrl) gdUrl.value = cfg.gdriveBridgeUrl || '';
+      const gdKey = document.getElementById('fbGdriveKey');
+      if (gdKey) gdKey.value = cfg.gdriveBridgeKey || '';
+      toggleStorageBackendFields();
       document.getElementById('cloudAuthError').classList.add('hidden');
+      const testBox = document.getElementById('cloudTestStatus');
+      if (testBox) testBox.classList.add('hidden');
       updateCloudAuthUI();
       switchCloudTab(FirebaseCloud.isConfigured() ? 'signin' : 'setup');
       document.getElementById('cloudModal').classList.remove('hidden');
@@ -3805,15 +4205,18 @@
         apiKey: document.getElementById('fbApiKey').value.trim(),
         authDomain: document.getElementById('fbAuthDomain').value.trim(),
         projectId: document.getElementById('fbProjectId').value.trim(),
-        storageBucket: document.getElementById('fbStorageBucket').value.trim(),
+        storageBucket: document.getElementById('fbStorageBucket').value.trim().replace(/^gs:\/\//i, ''),
         appId: document.getElementById('fbAppId').value.trim(),
         departmentEmail: document.getElementById('fbDeptEmail').value.trim() || 'ot-staff@ych-ot-3d.local',
+        storageBackend: document.getElementById('fbStorageBackend')?.value || 'firestore_chunks',
+        gdriveBridgeUrl: document.getElementById('fbGdriveUrl')?.value.trim() || '',
+        gdriveBridgeKey: document.getElementById('fbGdriveKey')?.value.trim() || '',
       };
       try {
         localStorage.setItem(FB_STORAGE_KEY, JSON.stringify(cfg));
         await FirebaseCloud.initApp(cfg);
         switchCloudTab('signin');
-        showToast(`Connected to Firebase project "${cfg.projectId}". Enter Department Access Key to sign in.`, 'success');
+        showToast(`Connected to Firebase "${cfg.projectId}" (${FirebaseCloud.getStorageBackendLabel()}).`, 'success');
       } catch (err) {
         showToast(`Firebase init error: ${err.message}`, 'error');
       }
@@ -3860,18 +4263,60 @@
       showToast('Signed out of Firebase Cloud.', 'info');
     }
 
+    async function testFirebaseCloudConnection() {
+      const box = document.getElementById('cloudTestStatus');
+      if (!box) return;
+      box.className = 'p-2.5 rounded-xl text-[11px] border bg-slate-50 border-slate-200 text-slate-700';
+      box.textContent = 'Testing Firestore read access & 3D file backend...';
+      box.classList.remove('hidden');
+      try {
+        const snap = await FirebaseCloud.sdk.getDocs(FirebaseCloud.sdk.collection(FirebaseCloud.db, 'catalogue_models'));
+        let msg = `Firestore OK (${snap.size} model(s) in cloud). `;
+        if (FirebaseCloud.getStorageBackend() === 'google_drive') {
+          const ping = await FirebaseCloud.callGoogleDriveBridge({ action: 'ping' });
+          msg += `Google Drive Bridge OK (Folder: "${ping.folderName}").`;
+        } else if (FirebaseCloud.getStorageBackend() === 'firestore_chunks') {
+          msg += 'Free Spark Plan Firestore Chunk storage ready.';
+        } else {
+          msg += FirebaseCloud.storage ? 'Firebase Storage client initialized (Blaze plan required).' : 'No storageBucket configured.';
+        }
+        box.className = 'p-2.5 rounded-xl text-[11px] border bg-emerald-50 border-emerald-200 text-emerald-900 font-medium';
+        box.textContent = msg;
+      } catch (err) {
+        box.className = 'p-2.5 rounded-xl text-[11px] border bg-rose-50 border-rose-200 text-rose-900';
+        box.textContent = `Test failed (${err.code || 'error'}): ${err.message} — ${describeCloudErrorHint(err)}`;
+      }
+    }
+
     async function seedLocalModelsToCloud() {
       if (!FirebaseCloud.isSignedIn()) return;
+      const box = document.getElementById('cloudTestStatus');
       let count = 0;
+      let lastErr = null;
       for (const m of catalogueModels) {
         try {
           await FirebaseCloud.syncModelMetadata(m, !m.uploaded_by_uid);
           count++;
         } catch (err) {
+          lastErr = err;
           console.warn('Seed sync skipped:', m.id, err.message);
         }
       }
-      showToast(`Synced ${count} catalogue products to Cloud Firestore!`, 'success');
+      if (count === 0 && lastErr) {
+        if (box) {
+          box.className = 'p-2.5 rounded-xl text-[11px] border bg-rose-50 border-rose-200 text-rose-900';
+          box.textContent = `Sync failed (${lastErr.code || 'firestore'}): ${lastErr.message} — ${describeCloudErrorHint(lastErr)}`;
+          box.classList.remove('hidden');
+        }
+        showToast(`Sync failed: ${lastErr.message}`, 'error');
+      } else {
+        if (box) {
+          box.className = 'p-2.5 rounded-xl text-[11px] border bg-emerald-50 border-emerald-200 text-emerald-900 font-medium';
+          box.textContent = `Synced ${count} catalogue product(s) to Cloud Firestore!`;
+          box.classList.remove('hidden');
+        }
+        showToast(`Synced ${count} catalogue products to Cloud Firestore!`, 'success');
+      }
     }
 
     /* =======================================================================
